@@ -207,9 +207,11 @@ export const JobCard = ({ job, href, isjob, readOnly = false, shareUrl }: JobCar
             className="h-full max-h-60 w-full object-cover"
             placeholder={
               isjob ? (
-                <div className="flex h-full min-h-40 w-full items-center justify-center text-xs text-stone-500">
-                  No image
-                </div>
+                <img
+                  src="/assets/defaultjobjunction.jfif"
+                  alt={job?.title || "Job"}
+                  className="h-full max-h-60 w-full object-cover"
+                />
               ) : undefined
             }
           />

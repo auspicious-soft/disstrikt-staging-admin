@@ -212,9 +212,10 @@ const normalizePlanPayloadValue = (value: string) => {
 };
 
 const buildEditablePlanPayload = (plan: Plan) => {
-  const toCents = (amount: string) => {
+  // PUT /admin/price-plan takes the amount as typed (19.99); the backend converts to cents.
+  const toAmount = (amount: string) => {
     const numeric = Number.parseFloat(amount || "0");
-    return Number.isFinite(numeric) ? Math.round(numeric * 100) : 0;
+    return Number.isFinite(numeric) ? Math.round(numeric * 100) / 100 : 0;
   };
 
   const getOptionArray = (row: ModuleRow | undefined, fallback: number[] = []) => {
@@ -263,9 +264,9 @@ const buildEditablePlanPayload = (plan: Plan) => {
     description: plan.description,
     isCommitment: Boolean(plan.isCommitment),
     unitAmounts: {
-      eur: toCents(plan.price.eur),
-      gbp: toCents(plan.price.gbp),
-      usd: toCents(plan.price.usd),
+      eur: toAmount(plan.price.eur),
+      gbp: toAmount(plan.price.gbp),
+      usd: toAmount(plan.price.usd),
     },
     fullAccess: {
       shootStudio: {

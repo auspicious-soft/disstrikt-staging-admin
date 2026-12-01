@@ -69,6 +69,7 @@ const COUNTRY_CODE_MAP: Record<string, string> = {
   Spain: "ES",
   "United Kingdom": "UK",
   UK: "UK",
+  "United States": "US",
 };
 
 // Reverse of COUNTRY_CODE_MAP, for jobs saved with only a countryCode
@@ -79,6 +80,7 @@ const COUNTRY_NAME_BY_CODE: Record<string, string> = {
   ES: "Spain",
   UK: "United Kingdom",
   GB: "United Kingdom",
+  US: "United States",
 };
 
 // Multi-select niche options for MODEL jobs.
@@ -525,6 +527,12 @@ const PostJobPage = () => {
       normalizedName.includes("belgium")
     ) {
       return "Belgium";
+    }
+    if (
+      ["US", "USA", "UNITED STATES"].includes(normalizedCode) ||
+      normalizedName.includes("united states")
+    ) {
+      return "United States";
     }
 
     return "";
@@ -1070,6 +1078,7 @@ const PostJobPage = () => {
                     "France",
                     "Spain",
                     "United Kingdom",
+                    "United States",
                   ]}
                 />
                 <SelectField

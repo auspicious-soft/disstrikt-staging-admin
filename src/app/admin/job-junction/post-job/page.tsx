@@ -366,7 +366,10 @@ const PostJobPage = () => {
           },
         ];
 
-    setUserMode(job.userMode || "MODEL");
+    // Roles that can no longer be posted (Designer, Actor, Content Creator)
+    // leave the field empty so the admin picks one of the current roles
+    const jobUserMode = job.userMode || "MODEL";
+    setUserMode(JOB_POST_USER_MODES.includes(jobUserMode) ? jobUserMode : "");
     setTitle(job.title || job.en?.title || "");
     setDescription(job.description || job.en?.description || "");
     setCompanyName(job.companyName || job.en?.companyName || "");
@@ -705,6 +708,10 @@ const PostJobPage = () => {
       return candidate.getTime() < now.getTime();
     });
 
+    if (!JOB_POST_USER_MODES.includes(userMode)) {
+      toast.error("Please select what you are looking for.");
+      return;
+    }
     if (hasPastEntry) {
       toast.error("Please select a date and time that is not in the past.");
       return;
@@ -905,15 +912,16 @@ const PostJobPage = () => {
                 label="What Are You Looking For ?"
                 value={userMode}
                 onChange={setUserMode}
-                options={JOB_USER_MODE_OPTIONS.filter(
-                  // Keeps an older job's role selectable when editing it
-                  (option) =>
-                    JOB_POST_USER_MODES.includes(option.value) ||
-                    option.value === userMode,
-                ).map((option) => ({
-                  ...option,
-                  label: option.label.toUpperCase(),
-                }))}
+                options={[
+                  // Shown when an older job's role is no longer offered
+                  ...(userMode ? [] : [{ label: "SELECT", value: "" }]),
+                  ...JOB_USER_MODE_OPTIONS.filter((option) =>
+                    JOB_POST_USER_MODES.includes(option.value),
+                  ).map((option) => ({
+                    ...option,
+                    label: option.label.toUpperCase(),
+                  })),
+                ]}
               />
             </section>
 

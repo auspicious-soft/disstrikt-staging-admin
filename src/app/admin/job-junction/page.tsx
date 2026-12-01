@@ -11,7 +11,7 @@ import Pagination from "@/app/components/Pagination";
 import { useCountry } from "@/app/components/CountryContext";
 import Loader from "../components/ui/Loader";
 import { usePanel } from "@/app/components/PanelContext";
-import { DOME_POSTED_BY, JOB_POSTED_BY_OPTIONS, JOB_USER_MODE_OPTIONS } from "@/lib/jobLabels";
+import { DOME_POSTED_BY, JOB_POSTED_BY_OPTIONS, JOB_ROLE_FILTER_OPTIONS } from "@/lib/jobLabels";
 
 type Option = { label: string; value: string };
 
@@ -33,7 +33,7 @@ const filterOptions: Record<"postedBy" | "role" | "status" | "applied", Option[]
     { label: "DOME USERS", value: DOME_POSTED_BY },
     ...JOB_POSTED_BY_OPTIONS.filter((option) => option.value !== "FOUNDER").map(upperLabel),
   ],
-  role: [{ label: "Role", value: "" }, ...JOB_USER_MODE_OPTIONS.map(upperLabel)],
+  role: [{ label: "Role", value: "" }, ...JOB_ROLE_FILTER_OPTIONS.map(upperLabel)],
   status: [
     { label: "Status", value: "" },
     { label: "Completed", value: "Completed" },

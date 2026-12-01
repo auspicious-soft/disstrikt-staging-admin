@@ -18,7 +18,16 @@ export const JOB_USER_MODE_OPTIONS: JobOption[] = [
 ];
 
 // The roles a job can be posted for, same as the app's post-job form
-export const JOB_POST_USER_MODES = ["MODEL", "PHOTOGRAPHER", "STYLIST", "DESIGNER"];
+export const JOB_POST_USER_MODES = ["MODEL", "PHOTOGRAPHER", "STYLIST"];
+
+// Roles no longer offered in the Job Junction role filter. They stay in
+// JOB_USER_MODE_OPTIONS so older jobs and user lists still get a label.
+const JOB_HIDDEN_ROLES = ["DESIGNER", "ACTOR", "CREATOR"];
+
+// Role choices for the Job Junction list filter
+export const JOB_ROLE_FILTER_OPTIONS: JobOption[] = JOB_USER_MODE_OPTIONS.filter(
+  (option) => !JOB_HIDDEN_ROLES.includes(option.value),
+);
 
 // job.compensationType, labelled like the app
 export const JOB_COMPENSATION_OPTIONS: JobOption[] = [

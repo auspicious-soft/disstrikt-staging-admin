@@ -721,6 +721,13 @@ const PostJobPage = () => {
       return;
     }
 
+    if (lat === null || lng === null) {
+      toast.error(
+        "We couldn't find this address on the map. Click \"Use map\" next to the Address field and pick the job location.",
+      );
+      return;
+    }
+
     const minExp = parseNumericValue(minExperience);
     const maxExp = parseNumericValue(maxExperience);
 

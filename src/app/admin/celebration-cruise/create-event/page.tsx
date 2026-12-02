@@ -641,15 +641,22 @@ const CreateCelebrationCruiseEvent = () => {
                   <span className="block text-xs font-medium text-stone-100">
                     Who can see and book it
                   </span>
-                  <select
-                    className={fieldBase}
-                    name="visibility"
-                    value={form.visibility}
-                    onChange={(e) => setForm((prev) => ({ ...prev, visibility: e.target.value }))}
-                  >
-                    <option value="PUBLIC">Everyone</option>
-                    <option value="RISING_STAR">Private invitation: Rising Star models only</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      className={selectBase}
+                      name="visibility"
+                      value={form.visibility}
+                      onChange={(e) => setForm((prev) => ({ ...prev, visibility: e.target.value }))}
+                    >
+                      <option value="PUBLIC" className="bg-stone-700">
+                        Everyone
+                      </option>
+                      <option value="RISING_STAR" className="bg-stone-700">
+                        Private invitation: Rising Star models only
+                      </option>
+                    </select>
+                    <NavArrowDownSolid className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+                  </div>
                   <span className="block text-[11px] text-stone-400">
                     Private events are hidden from other plans. Rising Stars get a notification when one is published.
                     Models pay their plan price: Aspire 10% off, Rising Star 25% off the ticket price.

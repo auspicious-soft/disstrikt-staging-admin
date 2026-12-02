@@ -45,6 +45,8 @@ type TextInputProps = {
   icon?: React.ReactNode;
   className?: string;
   min?: string; // restricts date/time/number inputs (e.g. blocks past dates)
+  max?: string;
+  required?: boolean;
 };
 
 type SelectOption = string | { label: string; value: string };
@@ -99,6 +101,77 @@ const NICHE_OPTIONS = [
   "Other",
 ];
 
+type FlagOption = { key: string; label: string };
+type Flags = Record<string, boolean>;
+
+// Style of photographer / MUA-hairstylist jobs (job.style). The app's form
+// offers Lifestyle too; the Job Junction filter reads these keys.
+const STYLE_OPTIONS: FlagOption[] = [
+  { key: "fashion", label: "Fashion" },
+  { key: "beauty", label: "Beauty" },
+  { key: "commercial", label: "Commercial" },
+  { key: "editorial", label: "Editorial" },
+  { key: "lifestyle", label: "Lifestyle" },
+  { key: "product", label: "Product" },
+  { key: "other", label: "Other" },
+];
+
+// "How many pictures": its amount is job.numberOfPictures (0-100)
+const PICTURES_DELIVERABLE = "picturesAmount";
+const MAX_PICTURES = 100;
+
+// The fields each role's job adds, same as the app's post-job form.
+// MODEL jobs use gender / age / height / niche instead.
+const ROLE_FIELDS: Record<
+  string,
+  {
+    equipment: FlagOption[];
+    deliverables: FlagOption[];
+    wardrobe: boolean; // Wardrobe / Accessories Required
+  }
+> = {
+  PHOTOGRAPHER: {
+    equipment: [
+      { key: "studio", label: "Studio" },
+      { key: "lighting", label: "Lighting" },
+      { key: "drone", label: "Drone" },
+      { key: "video", label: "Video" },
+    ],
+    deliverables: [
+      { key: "rawImages", label: "Raw Images" },
+      { key: "editedImages", label: "Edited Images" },
+      { key: "btsContent", label: "BTS Content" },
+    ],
+    wardrobe: false,
+  },
+  STYLIST: {
+    equipment: [
+      { key: "salon", label: "Salon" },
+      { key: "makeUpMirror", label: "Make Up Mirror" },
+      { key: "highChair", label: "High Chair" },
+      { key: "makeUpProducts", label: "Make Up Products" },
+    ],
+    deliverables: [
+      { key: "btsContent", label: "BTS Content" },
+      { key: PICTURES_DELIVERABLE, label: "How many pictures" },
+    ],
+    wardrobe: true,
+  },
+};
+
+// What the role picker says each role's job asks for
+const ROLE_HINTS: Record<string, string> = {
+  MODEL: "Model jobs ask for gender, age, height and niche.",
+  PHOTOGRAPHER:
+    "Photographer jobs ask for style, equipment and deliverables (raw, edited, BTS).",
+  STYLIST:
+    "MUA/Hairstylist jobs ask for style, equipment, deliverables (BTS, how many pictures) and wardrobe / accessories.",
+};
+
+// Only the given keys, true when saved as true
+const pickFlags = (options: FlagOption[], saved?: Flags | null): Flags =>
+  Object.fromEntries(options.map(({ key }) => [key, Boolean(saved?.[key])]));
+
 type DateTimeEntry = { date: string; time: string };
 const sectionClass =
   "rounded-md border border-stone-700 px-2.5 py-2.5 text-sm font-medium";
@@ -123,15 +196,18 @@ const TextInput = ({
   icon,
   className = "",
   min,
+  max,
+  required = true,
 }: TextInputProps) => (
   <Field label={label} className={className}>
     <div className="relative">
       <input
         type={type}
-        required
+        required={required}
         placeholder={placeholder}
         value={value}
         min={min}
+        max={max}
         onChange={(e) => onChange(e.target.value)}
         onClick={(e) => {
           // Force the native date/time picker modal to open on click,
@@ -307,35 +383,15 @@ const PostJobPage = () => {
   const [minHeight, setMinHeight] = useState("");
   const [maxHeight, setMaxHeight] = useState("");
   const [niches, setNiches] = useState<string[]>([]);
-  const [numberOfModels, setNumberOfModels] = useState("");
+  const [numberOfPictures, setNumberOfPictures] = useState("");
   const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const [existingReferences, setExistingReferences] = useState<string[]>([]);
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [travelCovered, setTravelCovered] = useState(false);
-  const [style, setStyle] = useState({
-    fashion: false,
-    beauty: false,
-    commercial: false,
-    editorial: false,
-    product: false,
-    other: false,
-  });
-  const [equipmentRequired, setEquipmentRequired] = useState({
-    studio: false,
-    lighting: false,
-    drone: false,
-    video: false,
-    salon: false,
-    makeUpMirror: false,
-    highChair: false,
-    makeUpProducts: false,
-  });
-  const [deliverables, setDeliverables] = useState({
-    rawImages: false,
-    editedImages: false,
-    btsContent: false,
-    modelsAmount: false,
-  });
+  // Photographer / stylist checkboxes, keyed like the job's saved objects
+  const [style, setStyle] = useState<Flags>({});
+  const [equipmentRequired, setEquipmentRequired] = useState<Flags>({});
+  const [deliverables, setDeliverables] = useState<Flags>({});
   const [wardrobeRequired, setWardrobeRequired] = useState(false);
   const [accessoriesRequired, setAccessoriesRequired] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -402,41 +458,46 @@ const PostJobPage = () => {
 
     // Jobs posted from the app can store "BOTH", which the form calls "Any"
     const savedGender = formatEnumValue(job.gender || job.en?.gender);
-    setGender(savedGender === "Both" ? "Any" : savedGender);
-    setMinAge(job.minAge == null ? "" : String(job.minAge));
-    setMaxAge(job.maxAge == null ? "" : String(job.maxAge));
-    setMinHeight(job.minHeightInCm == null ? "" : String(job.minHeightInCm));
-    setMaxHeight(job.maxHeightInCm == null ? "" : String(job.maxHeightInCm));
+    // Non-model jobs save no gender
+    setGender(savedGender === "Both" ? "Any" : savedGender || "Male");
+    // Empty = no limit. Older admin jobs saved 0 for an empty field (which
+    // hid the job from every model), so 0 also loads as empty.
+    const limitText = (value?: number | null) => (value ? String(value) : "");
+    setMinAge(limitText(job.minAge));
+    setMaxAge(limitText(job.maxAge));
+    setMinHeight(limitText(job.minHeightInCm));
+    setMaxHeight(limitText(job.maxHeightInCm));
 
-    // Niche: stored as "Fashion,Fitness" (older jobs: one value or an array)
+    // Niche: stored as "Fashion,Fitness" (older jobs: one value or an array).
+    // Other roles' jobs store their style labels there, so only models read it.
     setNiches(
-      (Array.isArray(job.niche) ? job.niche : String(job.niche ?? "").split(","))
-        .map((n: string) => n.trim())
-        .filter(Boolean),
+      jobUserMode !== "MODEL"
+        ? []
+        : (Array.isArray(job.niche)
+            ? job.niche
+            : String(job.niche ?? "").split(",")
+          )
+            .map((n: string) => n.trim())
+            .filter(Boolean),
     );
 
-    // Stylist: number of models
-    setNumberOfModels(
-      job.numberOfModels == null ? "" : String(job.numberOfModels),
+    // Photographer / stylist checkboxes: only the keys the job's role uses
+    const roleFields = ROLE_FIELDS[jobUserMode];
+    setStyle(roleFields ? pickFlags(STYLE_OPTIONS, job.style) : {});
+    setEquipmentRequired(
+      roleFields ? pickFlags(roleFields.equipment, job.equipmentRequired) : {},
     );
-
-    // Photographer / stylist checkboxes: only the keys the form knows
-    const pickFlags = <T extends Record<string, boolean>>(
-      defaults: T,
-      saved?: Record<string, boolean> | null,
-    ): T =>
-      Object.fromEntries(
-        Object.keys(defaults).map((key) => [key, Boolean(saved?.[key])]),
-      ) as T;
-    setStyle((prev) => pickFlags(prev, job.style));
-    setEquipmentRequired((prev) => pickFlags(prev, job.equipmentRequired));
-    setDeliverables((prev) => ({
-      ...pickFlags(prev, job.deliverables),
-      modelsAmount:
-        Boolean(job.deliverables?.modelsAmount) || Boolean(job.numberOfModels),
-    }));
-    setWardrobeRequired(Boolean(job.wardrobeRequired));
-    setAccessoriesRequired(Boolean(job.accessoriesRequired));
+    setDeliverables(
+      roleFields ? pickFlags(roleFields.deliverables, job.deliverables) : {},
+    );
+    // "How many pictures" (stylist): its amount
+    setNumberOfPictures(
+      job.numberOfPictures == null ? "" : String(job.numberOfPictures),
+    );
+    setWardrobeRequired(Boolean(roleFields?.wardrobe && job.wardrobeRequired));
+    setAccessoriesRequired(
+      Boolean(roleFields?.wardrobe && job.accessoriesRequired),
+    );
 
     setTravelCovered(Boolean(job.travelCovered));
     setAdditionalNotes(job.additionalNotes || "");
@@ -466,6 +527,24 @@ const PostJobPage = () => {
       prev.length > 1 ? prev.filter((_, i) => i !== index) : prev,
     );
   };
+
+  // Each role asks for its own fields: switching role clears the previous
+  // role's choices (as the app's form does), so none are saved by mistake
+  const handleUserModeChange = (nextMode: string) => {
+    if (nextMode === userMode) return;
+    setUserMode(nextMode);
+    setStyle({});
+    setEquipmentRequired({});
+    setDeliverables({});
+    setNumberOfPictures("");
+    setWardrobeRequired(false);
+    setAccessoriesRequired(false);
+    setNiches([]);
+  };
+
+  const roleFields = ROLE_FIELDS[userMode];
+  const isModelJob = userMode === "MODEL";
+  const wantsPictures = Boolean(deliverables[PICTURES_DELIVERABLE]);
 
   const toggleNiche = (value: string, checked: boolean) => {
     setNiches((prev) =>
@@ -736,17 +815,42 @@ const PostJobPage = () => {
       return;
     }
 
-    if (userMode === "MODEL" && niches.length === 0) {
-      toast.error("Please select at least one niche.");
+    // Empty age / height = no limit
+    const optionalNumber = (value: string) =>
+      value.trim() ? parseNumericValue(value) : null;
+    const ageMin = optionalNumber(minAge);
+    const ageMax = optionalNumber(maxAge);
+    const heightMin = optionalNumber(minHeight);
+    const heightMax = optionalNumber(maxHeight);
+
+    if (isModelJob) {
+      if (niches.length === 0) {
+        toast.error("Please select at least one niche.");
+        return;
+      }
+      if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
+        toast.error("Min age cannot be greater than max age.");
+        return;
+      }
+      if (heightMin !== null && heightMax !== null && heightMin > heightMax) {
+        toast.error("Min height cannot be greater than max height.");
+        return;
+      }
+    }
+
+    const selectedStyles = STYLE_OPTIONS.filter(({ key }) => style[key]);
+    if (roleFields && selectedStyles.length === 0) {
+      toast.error("Please select at least one style.");
       return;
     }
 
+    const pictures = parseNumericValue(numberOfPictures);
     if (
-      userMode === "STYLIST" &&
-      deliverables.modelsAmount &&
-      parseNumericValue(numberOfModels) <= 0
+      roleFields &&
+      wantsPictures &&
+      (!numberOfPictures.trim() || pictures < 0 || pictures > MAX_PICTURES)
     ) {
-      toast.error("Please enter the number of models.");
+      toast.error(`Please enter how many pictures (0-${MAX_PICTURES}).`);
       return;
     }
 
@@ -811,12 +915,14 @@ const PostJobPage = () => {
         location: address,
         city,
         country,
-        gender: gender.toUpperCase(),
+        // Gender only applies to model jobs
+        gender: isModelJob ? gender.toUpperCase() : "",
       },
-      minAge: parseNumericValue(minAge),
-      maxAge: parseNumericValue(maxAge),
-      minHeightInCm: parseNumericValue(minHeight),
-      maxHeightInCm: parseNumericValue(maxHeight),
+      // Model jobs only; null = no limit (also clears an old limit on edit)
+      minAge: isModelJob ? ageMin : null,
+      maxAge: isModelJob ? ageMax : null,
+      minHeightInCm: isModelJob ? heightMin : null,
+      maxHeightInCm: isModelJob ? heightMax : null,
       // Keeps the saved image when editing without picking a new one
       image: imageKey ?? existingImage,
       // Only paid jobs have an amount
@@ -836,43 +942,25 @@ const PostJobPage = () => {
       additionalNotes,
       minExperience: minExp,
       maxExperience: maxExp,
-      ...(userMode === "MODEL" && {
-        niche: niches, // string[]
-      }),
-      ...(userMode === "PHOTOGRAPHER" && {
-        style,
-        equipmentRequired: {
-          studio: equipmentRequired.studio,
-          lighting: equipmentRequired.lighting,
-          drone: equipmentRequired.drone,
-          video: equipmentRequired.video,
-        },
-        deliverables: {
-          rawImages: deliverables.rawImages,
-          editedImages: deliverables.editedImages,
-          btsContent: deliverables.btsContent,
-        },
-      }),
-
-      // STYLIST
-      ...(userMode === "STYLIST" && {
-        style,
-        equipmentRequired: {
-          salon: equipmentRequired.salon,
-          makeUpMirror: equipmentRequired.makeUpMirror,
-          highChair: equipmentRequired.highChair,
-          makeUpProducts: equipmentRequired.makeUpProducts,
-        },
-        deliverables: {
-          btsContent: deliverables.btsContent,
-          modelsAmount: deliverables.modelsAmount,
-        },
-        numberOfModels: deliverables.modelsAmount
-          ? parseNumericValue(numberOfModels)
-          : 0,
-        wardrobeRequired,
-        accessoriesRequired,
-      }),
+      // Model jobs: the niches. Other roles: their style labels, as the app
+      // saves them (the backend joins a list as "Fashion,Beauty")
+      niche: isModelJob
+        ? niches
+        : selectedStyles.map(({ label }) => label),
+      // Every key is sent so an edit that changes the role clears the old
+      // role's choices (the backend keeps keys that are left out)
+      style: pickFlags(STYLE_OPTIONS, roleFields ? style : null),
+      equipmentRequired: roleFields
+        ? pickFlags(roleFields.equipment, equipmentRequired)
+        : {},
+      deliverables: roleFields
+        ? pickFlags(roleFields.deliverables, deliverables)
+        : {},
+      // The amount only when "How many pictures" is checked
+      numberOfPictures:
+        roleFields && wantsPictures ? Math.round(pictures) : null,
+      wardrobeRequired: Boolean(roleFields?.wardrobe && wardrobeRequired),
+      accessoriesRequired: Boolean(roleFields?.wardrobe && accessoriesRequired),
     };
 
     const requestOptions = {
@@ -918,7 +1006,7 @@ const PostJobPage = () => {
               <SelectField
                 label="What Are You Looking For ?"
                 value={userMode}
-                onChange={setUserMode}
+                onChange={handleUserModeChange}
                 options={[
                   // Shown when an older job's role is no longer offered
                   ...(userMode ? [] : [{ label: "SELECT", value: "" }]),
@@ -930,6 +1018,11 @@ const PostJobPage = () => {
                   })),
                 ]}
               />
+              {ROLE_HINTS[userMode] && (
+                <p className="mt-2 text-[11px] font-normal text-stone-400">
+                  {ROLE_HINTS[userMode]}
+                </p>
+              )}
             </section>
 
             <Section title="Job Details">
@@ -1129,7 +1222,7 @@ const PostJobPage = () => {
                       options={["GBP", "EUR", "USD"]}
                     />
                     <TextInput
-                      label="Amount"
+                      label={isModelJob ? "Budget per model" : "Budget"}
                       placeholder="350"
                       value={amount}
                       onChange={(value) => setAmount(toNumberText(value))}
@@ -1139,12 +1232,8 @@ const PostJobPage = () => {
               </div>
             </Section>
 
-            <Section title="Preferences">
-              <div
-                className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${
-                  userMode === "MODEL" ? "lg:grid-cols-3" : ""
-                }`}
-              >
+            <Section title="Experience">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <TextInput
                   label="Min Experience (years)"
                   placeholder="1"
@@ -1161,46 +1250,53 @@ const PostJobPage = () => {
                   value={maxExperience}
                   onChange={setMaxExperience}
                 />
-                {userMode === "MODEL" && (
+              </div>
+            </Section>
+
+            {/* MODEL: who can apply */}
+            {isModelJob && (
+              <Section title="Model Requirements">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
                   <SelectField
                     label="Gender"
                     value={gender}
                     onChange={setGender}
                     options={["Male", "Female", "Any"]}
                   />
-                )}
-              </div>
-              {userMode === "MODEL" && (
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <TextInput
                     label="Min age"
-                    placeholder="24"
+                    placeholder="No limit"
+                    required={false}
                     value={minAge}
                     onChange={(value) => setMinAge(toNumberText(value))}
                   />
                   <TextInput
-                    label="Max Age"
-                    placeholder="45"
+                    label="Max age"
+                    placeholder="No limit"
+                    required={false}
                     value={maxAge}
                     onChange={(value) => setMaxAge(toNumberText(value))}
                   />
                   <TextInput
-                    label="Min Height (cm)"
-                    placeholder="160"
+                    label="Min height (cm)"
+                    placeholder="No limit"
+                    required={false}
                     value={minHeight}
                     onChange={(value) => setMinHeight(toNumberText(value))}
                   />
                   <TextInput
                     label="Max height (cm)"
-                    placeholder="172"
+                    placeholder="No limit"
+                    required={false}
                     value={maxHeight}
                     onChange={(value) => setMaxHeight(toNumberText(value))}
                   />
                 </div>
-              )}
+                <p className="mt-2 text-[10px] text-stone-500">
+                  Leave age or height empty for no limit. Models outside a
+                  limit can&apos;t see or apply to the job.
+                </p>
 
-              {/* MODEL - Niche (multi-select) */}
-              {userMode === "MODEL" && (
                 <div className="mt-3">
                   <span className={labelClass}>Niche</span>
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -1214,283 +1310,102 @@ const PostJobPage = () => {
                     ))}
                   </div>
                 </div>
-              )}
+              </Section>
+            )}
 
-              {/* PHOTOGRAPHER - Style */}
-              {(userMode === "PHOTOGRAPHER" || userMode === "STYLIST") && (
-                <div className="mt-3">
-                  <span className={labelClass}>Style</span>
-
+            {/* PHOTOGRAPHER / STYLIST: style, equipment, deliverables */}
+            {roleFields && (
+              <>
+                <Section title="Style">
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    <Checkbox
-                      label="Fashion"
-                      checked={style.fashion}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, fashion: checked }))
-                      }
-                    />
-
-                    <Checkbox
-                      label="Beauty"
-                      checked={style.beauty}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, beauty: checked }))
-                      }
-                    />
-
-                    <Checkbox
-                      label="Commercial"
-                      checked={style.commercial}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, commercial: checked }))
-                      }
-                    />
-
-                    <Checkbox
-                      label="Editorial"
-                      checked={style.editorial}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, editorial: checked }))
-                      }
-                    />
-
-                    <Checkbox
-                      label="Product"
-                      checked={style.product}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, product: checked }))
-                      }
-                    />
-
-                    <Checkbox
-                      label="Other"
-                      checked={style.other}
-                      onChange={(checked) =>
-                        setStyle((prev) => ({ ...prev, other: checked }))
-                      }
-                    />
+                    {STYLE_OPTIONS.map(({ key, label }) => (
+                      <Checkbox
+                        key={key}
+                        label={label}
+                        checked={Boolean(style[key])}
+                        onChange={(checked) =>
+                          setStyle((prev) => ({ ...prev, [key]: checked }))
+                        }
+                      />
+                    ))}
                   </div>
-                </div>
-              )}
+                </Section>
 
-              {/* PHOTOGRAPHER / STYLIST - Equipment */}
-              {(userMode === "PHOTOGRAPHER" || userMode === "STYLIST") && (
-                <div className="mt-3">
+                <Section title="Equipment & Deliverables">
                   <span className={labelClass}>Equipment Required</span>
-
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    {/* Photographer equipment */}
-                    {userMode === "PHOTOGRAPHER" && (
-                      <>
-                        <Checkbox
-                          label="Studio"
-                          checked={equipmentRequired.studio}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              studio: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="Lighting"
-                          checked={equipmentRequired.lighting}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              lighting: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="Drone"
-                          checked={equipmentRequired.drone}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              drone: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="Video"
-                          checked={equipmentRequired.video}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              video: checked,
-                            }))
-                          }
-                        />
-                      </>
-                    )}
-
-                    {/* Stylist equipment */}
-                    {userMode === "STYLIST" && (
-                      <>
-                        <Checkbox
-                          label="Salon"
-                          checked={equipmentRequired.salon}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              salon: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="Make Up Mirror"
-                          checked={equipmentRequired.makeUpMirror}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              makeUpMirror: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="High Chair"
-                          checked={equipmentRequired.highChair}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              highChair: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="Make Up Products"
-                          checked={equipmentRequired.makeUpProducts}
-                          onChange={(checked) =>
-                            setEquipmentRequired((prev) => ({
-                              ...prev,
-                              makeUpProducts: checked,
-                            }))
-                          }
-                        />
-                      </>
-                    )}
+                    {roleFields.equipment.map(({ key, label }) => (
+                      <Checkbox
+                        key={key}
+                        label={label}
+                        checked={Boolean(equipmentRequired[key])}
+                        onChange={(checked) =>
+                          setEquipmentRequired((prev) => ({
+                            ...prev,
+                            [key]: checked,
+                          }))
+                        }
+                      />
+                    ))}
                   </div>
-                </div>
-              )}
 
-              {/* PHOTOGRAPHER / STYLIST - Deliverables */}
-              {(userMode === "PHOTOGRAPHER" || userMode === "STYLIST") && (
-                <div className="mt-3">
-                  <span className={labelClass}>Deliverables</span>
-
+                  <span className={`${labelClass} mt-4`}>Deliverables</span>
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    {/* Photographer deliverables */}
-                    {userMode === "PHOTOGRAPHER" && (
-                      <>
-                        <Checkbox
-                          label="Raw Images"
-                          checked={deliverables.rawImages}
-                          onChange={(checked) =>
-                            setDeliverables((prev) => ({
-                              ...prev,
-                              rawImages: checked,
-                            }))
+                    {roleFields.deliverables.map(({ key, label }) => (
+                      <Checkbox
+                        key={key}
+                        label={label}
+                        checked={Boolean(deliverables[key])}
+                        onChange={(checked) => {
+                          setDeliverables((prev) => ({
+                            ...prev,
+                            [key]: checked,
+                          }));
+                          if (key === PICTURES_DELIVERABLE) {
+                            setNumberOfPictures(checked ? "10" : "");
                           }
-                        />
-
-                        <Checkbox
-                          label="Edited Images"
-                          checked={deliverables.editedImages}
-                          onChange={(checked) =>
-                            setDeliverables((prev) => ({
-                              ...prev,
-                              editedImages: checked,
-                            }))
-                          }
-                        />
-
-                        <Checkbox
-                          label="BTS Content"
-                          checked={deliverables.btsContent}
-                          onChange={(checked) =>
-                            setDeliverables((prev) => ({
-                              ...prev,
-                              btsContent: checked,
-                            }))
-                          }
-                        />
-                      </>
-                    )}
-
-                    {/* Stylist deliverables */}
-                    {userMode === "STYLIST" && (
-                      <>
-                        <Checkbox
-                          label="BTS Content"
-                          checked={deliverables.btsContent}
-                          onChange={(checked) =>
-                            setDeliverables((prev) => ({
-                              ...prev,
-                              btsContent: checked,
-                            }))
-                          }
-                        />
-
-                        <div className="col-span-2 space-y-2 md:col-span-4">
-                          <Checkbox
-                            label="How many models (amount)"
-                            checked={deliverables.modelsAmount}
-                            onChange={(checked) => {
-                              setDeliverables((prev) => ({
-                                ...prev,
-                                modelsAmount: checked,
-                              }));
-                              if (!checked) setNumberOfModels("");
-                            }}
-                          />
-
-                          {deliverables.modelsAmount && (
-                            <div className="max-w-xs">
-                              <TextInput
-                                label="Number of Models"
-                                placeholder="e.g. 5"
-                                type="number"
-                                min="1"
-                                value={numberOfModels}
-                                onChange={setNumberOfModels}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
+                        }}
+                      />
+                    ))}
                   </div>
-                </div>
-              )}
 
-              {/* STYLIST - Wardrobe / Accessories */}
-              {userMode === "STYLIST" && (
-                <div className="mt-3">
-                  <span className={labelClass}>Requirements</span>
+                  {wantsPictures && (
+                    <div className="mt-3 max-w-xs">
+                      <TextInput
+                        label={`Number of pictures (0-${MAX_PICTURES})`}
+                        placeholder="10"
+                        type="number"
+                        min="0"
+                        max={String(MAX_PICTURES)}
+                        value={numberOfPictures}
+                        onChange={setNumberOfPictures}
+                      />
+                    </div>
+                  )}
 
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    <Checkbox
-                      label="Wardrobe Required"
-                      checked={wardrobeRequired}
-                      onChange={setWardrobeRequired}
-                    />
+                  {roleFields.wardrobe && (
+                    <>
+                      <span className={`${labelClass} mt-4`}>
+                        Requirements
+                      </span>
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <Checkbox
+                          label="Wardrobe Required"
+                          checked={wardrobeRequired}
+                          onChange={setWardrobeRequired}
+                        />
+                        <Checkbox
+                          label="Accessories Required"
+                          checked={accessoriesRequired}
+                          onChange={setAccessoriesRequired}
+                        />
+                      </div>
+                    </>
+                  )}
+                </Section>
+              </>
+            )}
 
-                    <Checkbox
-                      label="Accessories Required"
-                      checked={accessoriesRequired}
-                      onChange={setAccessoriesRequired}
-                    />
-                  </div>
-                </div>
-              )}
-            </Section>
             <Section title="Upload References">
               <div className="space-y-3">
                 <label

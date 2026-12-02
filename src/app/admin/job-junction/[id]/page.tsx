@@ -50,12 +50,18 @@ const EQUIPMENT_LABELS: Record<string, string> = {
   makeUpMirror: "Make Up Mirror",
   highChair: "High Chair",
   makeUpProducts: "Make Up Products",
+  // Designer jobs posted from the app
+  sewingMachine: "Sewing Machine",
+  mannequin: "Mannequin",
+  fabrics: "Fabrics",
 };
 
 const DELIVERABLE_LABELS: Record<string, string> = {
   rawImages: "Raw Images",
   editedImages: "Edited Images",
   btsContent: "BTS Content",
+  picturesAmount: "How many pictures",
+  // Older MUA/hairstylist jobs
   modelsAmount: "How many models (amount)",
 };
 
@@ -206,7 +212,7 @@ const formatDateTime = (value?: string | null) => {
 };
 
 const formatRange = (min?: number | null, max?: number | null, suffix = "") => {
-  if (min == null && max == null) return "N/A";
+  if (min == null && max == null) return "No limit";
   if (min == null) return `Up to ${max}${suffix}`;
   if (max == null) return `${min}${suffix}+`;
   return `${min} - ${max}${suffix}`;
@@ -484,14 +490,26 @@ const JobJunctionDetailsPage = () => {
                 },
               ]
             : []),
-          ...(isStylistJob
+          ...((isPhotographerJob || isStylistJob) &&
+          job?.deliverables?.picturesAmount
             ? [
                 {
-                  label: "Number of Models",
-                  value: job?.numberOfModels
-                    ? String(job.numberOfModels)
-                    : "N/A",
+                  label: "Number of Pictures",
+                  value: String(job?.numberOfPictures ?? "N/A"),
                 },
+              ]
+            : []),
+          ...(isStylistJob
+            ? [
+                // Older jobs asked how many models instead of pictures
+                ...(job?.numberOfModels
+                  ? [
+                      {
+                        label: "Number of Models",
+                        value: String(job.numberOfModels),
+                      },
+                    ]
+                  : []),
                 {
                   label: "Wardrobe Required",
                   value: job?.wardrobeRequired ? "Yes" : "No",

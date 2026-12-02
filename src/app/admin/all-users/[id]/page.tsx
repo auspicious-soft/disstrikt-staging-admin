@@ -189,7 +189,7 @@ export default function UserProfilePage() {
             <Field label="Email verified" value={account.isVerifiedEmail ? "Yes" : "No"} />
             <Field label="Payouts (Stripe)" value={account.stripeConnectAccountStatus?.replace(/_/g, " ")} />
             <Field label="Joined" value={formatDate(account.createdAt)} />
-            <Field label="Last login" value={formatDate(account.lastLoginAt)} />
+            {/* <Field label="Last login" value={formatDate(account.lastLoginAt)} /> */}
           </div>
         </Section>
 

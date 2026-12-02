@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import referenceImage from "@/assets/images/dummyUserImg.png";
 import Pagination from "@/app/components/Pagination";
+import ImageLightbox from "@/app/components/ImageLightbox";
 import DynamicTable from "@/app/components/DynamicTable";
 import { TableRow } from "@/types/interface-types";
 import { ArrowDown, NavArrowDownSolid } from "iconoir-react";
@@ -525,7 +526,12 @@ const JobJunctionDetailsPage = () => {
     ];
   }, [job]);
 
-  const referenceImages = job?.uploadReference ?? [];
+  const referenceImages: string[] = (job?.uploadReference ?? [])
+    .filter(Boolean)
+    .map((src: string) =>
+      src.startsWith("http") ? src : `${process.env.NEXT_AWS_S3_BASE_URL}${src}`,
+    );
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   return (
     <>
@@ -592,24 +598,21 @@ const JobJunctionDetailsPage = () => {
             {referenceImages.length > 0 ? (
               <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-5 lg:grid-cols-9">
                 {referenceImages.map((src: string, index: number) => (
-                  <div
+                  <button
+                    type="button"
                     key={index}
-                    className="relative aspect-[1.12/1] overflow-hidden rounded bg-stone-800"
+                    onClick={() => setPreviewIndex(index)}
+                    className="relative aspect-[1.12/1] cursor-zoom-in overflow-hidden rounded bg-stone-800 transition-opacity hover:opacity-80"
+                    aria-label={`View reference image ${index + 1} full screen`}
                   >
                     <Image
-                      src={
-                        src
-                          ? src.startsWith("http")
-                            ? src
-                            : `${process.env.NEXT_AWS_S3_BASE_URL}${src}`
-                          : ""
-                      }
+                      src={src}
                       alt="Reference"
                       fill
                       sizes="120px"
                       className="object-cover"
                     />
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -617,6 +620,12 @@ const JobJunctionDetailsPage = () => {
                 No reference images uploaded.
               </div>
             )}
+            <ImageLightbox
+              images={referenceImages}
+              index={previewIndex}
+              onClose={() => setPreviewIndex(null)}
+              onIndexChange={setPreviewIndex}
+            />
           </SectionPanel>
 
           <SectionPanel title="Additional Notes">

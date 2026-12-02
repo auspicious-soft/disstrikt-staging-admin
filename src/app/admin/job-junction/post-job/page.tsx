@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import ImageLightbox from "@/app/components/ImageLightbox";
 import { toast } from "sonner";
 import Loader from "../../components/ui/Loader";
 import { CITY_MAP } from "@/config/city";
@@ -386,6 +387,23 @@ const PostJobPage = () => {
   const [numberOfPictures, setNumberOfPictures] = useState("");
   const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const [existingReferences, setExistingReferences] = useState<string[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  // One stable preview URL per picked file, freed when the file list changes
+  const [referenceFileUrls, setReferenceFileUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = referenceFiles.map((file) => URL.createObjectURL(file));
+    setReferenceFileUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [referenceFiles]);
+  // Existing images first, then new files: the same order as the grid below
+  const referencePreviewUrls = [
+    ...existingReferences.map((reference) =>
+      reference.startsWith("http")
+        ? reference
+        : `${process.env.NEXT_AWS_S3_BASE_URL}${reference}`,
+    ),
+    ...referenceFileUrls,
+  ];
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [travelCovered, setTravelCovered] = useState(false);
   // Photographer / stylist checkboxes, keyed like the job's saved objects
@@ -1439,13 +1457,10 @@ const PostJobPage = () => {
                         className="group relative overflow-hidden rounded border border-stone-700"
                       >
                         <img
-                          src={
-                            reference.startsWith("http")
-                              ? reference
-                              : `${process.env.NEXT_AWS_S3_BASE_URL}${reference}`
-                          }
+                          src={referencePreviewUrls[index]}
                           alt={`Existing reference ${index + 1}`}
-                          className="h-24 w-full object-cover"
+                          onClick={() => setPreviewIndex(index)}
+                          className="h-24 w-full cursor-zoom-in object-cover transition-opacity hover:opacity-80"
                         />
                         <button
                           type="button"
@@ -1467,9 +1482,12 @@ const PostJobPage = () => {
                         className="group relative overflow-hidden rounded border border-stone-700"
                       >
                         <img
-                          src={URL.createObjectURL(file)}
+                          src={referenceFileUrls[index]}
                           alt={`Reference ${index + 1}`}
-                          className="h-24 w-full object-cover"
+                          onClick={() =>
+                            setPreviewIndex(existingReferences.length + index)
+                          }
+                          className="h-24 w-full cursor-zoom-in object-cover transition-opacity hover:opacity-80"
                         />
 
                         <button
@@ -1492,6 +1510,13 @@ const PostJobPage = () => {
                 <p className="text-[10px] text-stone-500">
                   You can upload up to 10 reference images.
                 </p>
+
+                <ImageLightbox
+                  images={referencePreviewUrls}
+                  index={previewIndex}
+                  onClose={() => setPreviewIndex(null)}
+                  onIndexChange={setPreviewIndex}
+                />
               </div>
             </Section>
             <Section title="Additional Notes">

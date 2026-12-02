@@ -1,4 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
+import { trimRequestPayload } from "./trimPayload";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -68,6 +69,11 @@ axiosInstanceFormData.interceptors.request.use(
   attachAuthToken,
   (error) => Promise.reject(error)
 );
+
+// Trim whitespace from every string sent to the API
+authAxios.interceptors.request.use(trimRequestPayload);
+axiosInstance.interceptors.request.use(trimRequestPayload);
+axiosInstanceFormData.interceptors.request.use(trimRequestPayload);
 
 // Handle unauthorized globally
 axiosInstance.interceptors.response.use((response) => response, handleUnauthorized);

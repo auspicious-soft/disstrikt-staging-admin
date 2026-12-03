@@ -634,12 +634,6 @@ const PostJobPage = () => {
     ) {
       return "Belgium";
     }
-    if (
-      ["US", "USA", "UNITED STATES"].includes(normalizedCode) ||
-      normalizedName.includes("united states")
-    ) {
-      return "United States";
-    }
 
     return "";
   };

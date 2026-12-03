@@ -401,7 +401,7 @@ const AccountSettings = () => {
               src={photo}
               alt="Profile"
               onError={() => setImageFailed(true)}
-              className="aspect-[4/4.75] w-full rounded-lg border border-black/70 object-cover grayscale"
+              className="aspect-[4/4.75] w-full rounded-lg border border-black/70 object-cover"
             />
           )}
 

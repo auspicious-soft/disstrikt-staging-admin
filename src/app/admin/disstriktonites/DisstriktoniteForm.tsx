@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import axios from "axios";
 import { toast } from "sonner";
 import { NavArrowDownSolid } from "iconoir-react";
+import { Eye, EyeOff } from "lucide-react";
 import { Country } from "country-state-city";
 import { useGetEmployeesRoles } from "@/hooks/useAdmin";
 
@@ -216,6 +217,7 @@ const DisstriktoniteForm = ({
   const [form, setForm] = useState<DisstriktoniteFormValues>(initialValues);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   // After the first submit, re-check as the user types
   const update = <K extends keyof DisstriktoniteFormValues>(
@@ -337,14 +339,24 @@ const DisstriktoniteForm = ({
 
             <label className="block">
               <FieldLabel>Password</FieldLabel>
-              <input
-                className={inputClass(errors.password)}
-                value={form.password}
-                onChange={(e) => update("password", e.target.value)}
-                placeholder={isEdit ? "Leave empty to keep the current password" : "Password"}
-                type="password"
-                autoComplete="new-password"
-              />
+              <div className="relative">
+                <input
+                  className={`${inputClass(errors.password)} pr-11`}
+                  value={form.password}
+                  onChange={(e) => update("password", e.target.value)}
+                  placeholder={isEdit ? "Leave empty to keep the current password" : "Password"}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 transition-colors hover:text-stone-200"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
               <FieldError message={errors.password} />
             </label>
           </section>

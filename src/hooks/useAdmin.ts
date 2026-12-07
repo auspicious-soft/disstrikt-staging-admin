@@ -614,6 +614,36 @@ export const useSaveSupportInfo = () => {
   });
 };
 
+export type MaintenanceSettings = {
+  enabled: boolean;
+  usersCreatedBefore: string;
+  updatedAt: string | null;
+};
+
+// App maintenance: accounts created before the date can't sign in while on
+export const useGetMaintenance = () => {
+  return useQuery({
+    queryKey: ["maintenance"],
+    queryFn: async () => {
+      const { data } = await axiosInstance.get("/admin/maintenance");
+      return (data?.data ?? data) as MaintenanceSettings;
+    },
+  });
+};
+
+export const useSaveMaintenance = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { enabled: boolean; usersCreatedBefore: string }) => {
+      const { data } = await axiosInstance.post("/admin/maintenance", payload);
+      return data;
+    },
+    onSuccess: (response: any) => {
+      if (response?.data) queryClient.setQueryData(["maintenance"], response.data);
+    },
+  });
+};
+
 export const useDeleteStudioById = () => {
   const queryClient = useQueryClient();
 

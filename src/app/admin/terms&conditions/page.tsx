@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { usePersistedTab } from "@/hooks/usePersistedTab";
 import MultiTextEditors from "../components/policies/txtEditor";
+import MaintenanceSettings from "../components/policies/MaintenanceSettings";
 import {
   useGetPlatformInfo,
   useSavePrivacyPolicy,
@@ -68,7 +69,12 @@ const PrivacyPolicyPage: React.FC = () => {
     terms: null as string | null,
     contact: null as string | null,
   });
-  const [activeTab, setActiveTab] = usePersistedTab("tab", "privacy", ["privacy", "terms", "contact"]);
+  const [activeTab, setActiveTab] = usePersistedTab("tab", "privacy", [
+    "privacy",
+    "terms",
+    "contact",
+    "maintenance",
+  ]);
 
   const {
     data: platformInfo,
@@ -371,6 +377,17 @@ const PrivacyPolicyPage: React.FC = () => {
                 >
                   <span className="text-xs font-normal">Contact/Support</span>
                 </button>
+
+                <button
+                  className={`flex-shrink-0 whitespace-nowrap rounded-[50px] px-6 py-2.5 ${
+                    activeTab === "maintenance"
+                      ? "bg-rose-500 text-white"
+                      : "text-stone-200"
+                  }`}
+                  onClick={() => setActiveTab("maintenance")}
+                >
+                  <span className="text-xs font-normal">App Maintenance</span>
+                </button>
               </div>
             </div>
           </div>
@@ -383,8 +400,10 @@ const PrivacyPolicyPage: React.FC = () => {
           setDescriptions={setDescriptions}
         />
 
+        {activeTab === "maintenance" && <MaintenanceSettings />}
+
         {/* Save Buttons */}
-        {isPlatformLoading && (
+        {isPlatformLoading && activeTab !== "maintenance" && (
           <div className="self-stretch text-sm text-stone-300">
             Loading platform information...
           </div>

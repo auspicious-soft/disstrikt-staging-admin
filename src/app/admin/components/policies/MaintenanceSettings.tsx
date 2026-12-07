@@ -75,7 +75,7 @@ const MaintenanceSettings: React.FC = () => {
               account was created before the date below can&apos;t log in: the app shows them
               &quot;The app is under maintenance. We&apos;ll notify you when it&apos;s done.&quot; and they get
               a push notification with the same message. Newer accounts can log in again. New
-              sign-ups are blocked with the same message. Admin and agent sessions are not affected.
+              sign-ups still work. Admin and agent sessions are not affected.
             </div>
           </div>
           <button

@@ -36,11 +36,26 @@ const MaintenanceSettings: React.FC = () => {
       toast.error("Please choose a date");
       return;
     }
+    const turningOn = enabled && !data?.enabled;
+    if (
+      turningOn &&
+      !window.confirm("Turn on app maintenance? Every app user will be logged out right away.")
+    ) {
+      return;
+    }
     save(
       { enabled, usersCreatedBefore: fromDateInput(day) },
       {
-        onSuccess: () =>
-          toast.success(enabled ? "App maintenance is on" : "App maintenance is off"),
+        onSuccess: (response: any) => {
+          const ended = response?.data?.sessionsEnded;
+          toast.success(
+            !enabled
+              ? "App maintenance is off"
+              : turningOn
+                ? `App maintenance is on. ${ended ?? 0} user session${ended === 1 ? "" : "s"} logged out.`
+                : "App maintenance settings saved",
+          );
+        },
         onError: (err: any) =>
           toast.error(err?.response?.data?.message || "Could not save the maintenance settings"),
       },
@@ -56,10 +71,11 @@ const MaintenanceSettings: React.FC = () => {
           <div className="flex flex-col gap-1.5">
             <div className="text-white text-base font-semibold font-['Raleway']">App Maintenance</div>
             <div className="text-stone-300 text-sm">
-              While this is on, users whose account was created before the date below can&apos;t log
-              in. The app shows them &quot;The app is under maintenance. We&apos;ll notify you when it&apos;s done.&quot; and
-              they get a push notification with the same message. Newer accounts and users who are
-              already logged in are not affected. New sign-ups are blocked with the same message.
+              Turning this on logs out every app user right away. While it is on, users whose
+              account was created before the date below can&apos;t log in: the app shows them
+              &quot;The app is under maintenance. We&apos;ll notify you when it&apos;s done.&quot; and they get
+              a push notification with the same message. Newer accounts can log in again. New
+              sign-ups are blocked with the same message. Admin and agent sessions are not affected.
             </div>
           </div>
           <button

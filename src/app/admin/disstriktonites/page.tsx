@@ -82,7 +82,12 @@ const DisstriktonitesPage = () => {
       name: employee.fullName,
       phone: `${employee.countryCode ?? ""} ${employee.phone ?? "-"}`,
       role: employee.role,
-      languages: employee.language ?? [],
+      // Older accounts store one language as a string, not an array
+      languages: Array.isArray(employee.language)
+        ? employee.language
+        : employee.language
+          ? [employee.language]
+          : [],
     })) ?? []
   );
 }, [data]);
@@ -144,7 +149,7 @@ const totalPages = data?.pagination?.totalPages ?? 1;
 
               return (
                 <div className="flex flex-wrap gap-1">
-                  {row.languages.map((language) => (
+                  {(row.languages ?? []).map((language: string) => (
                     <span
                       key={language}
                       className="rounded bg-neutral-800 px-2 py-1 text-xs leading-none text-stone-300"
